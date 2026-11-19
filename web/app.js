@@ -417,27 +417,30 @@
     const d = src.data || {};
     const [kc, kl] = KIND[d.kind] || ['ink', d.kind || '?'];
     const failed = d.kind === 'failed';
+    // 失败时解析没动：大字和四格显示当前解析的 IP 本轮测到的（老版本 cfst-ddns 没有 current，就显示 –）
+    const h = failed ? d.current : d;
     const colo = d.kind === 'updated' && d.old_colo && d.old_colo !== d.colo
       ? `<b>${esc(d.old_colo)}</b><i>→</i><b>${esc(d.colo || '?')}</b>` : `<b>${esc(d.colo || '?')}</b>`;
     const hero = `<div class="hero">
         <div class="big colo${d.kind === 'updated' && d.old_colo && d.old_colo !== d.colo ? ' sw' : ''}">${colo}${d.kind === 'updated' && d.old_colo && d.old_colo !== d.colo ? '' : `<span>${failed ? '解析未变' : '机房'}</span>`}</div>
         ${stats([
-          [d.metric || '速度', failed ? '–' : (d.metric ? `<span class="num">${num(d.speed, 2)}</span> <small>MB/s</small>` : '–')],
-          ['延迟', failed ? '–' : `<span class="num">${num(d.lat, 0)}</span> <small>ms${d.group ? ` ${esc(d.group.replace(/ ?段$/, '').replace(/ms$/, ''))}` : ''}</small>`],
-          ['丢包', failed ? '–' : `<span class="num">${num(d.loss, 2)}</span>`],
-          ['来源', failed ? '–' : esc(d.src || '–')],
+          [d.metric || '速度', h && d.metric && h.speed != null ? `<span class="num">${num(h.speed, 2)}</span> <small>MB/s</small>` : '–'],
+          ['延迟', h ? `<span class="num">${num(h.lat, 0)}</span> <small>ms${!failed && d.group ? ` ${esc(d.group.replace(/ ?段$/, '').replace(/ms$/, ''))}` : ''}</small>` : '–'],
+          ['丢包', h ? `<span class="num">${num(h.loss, 2)}</span>` : '–'],
+          ['来源', h ? esc(h.src || '–') : '–'],
         ])}
       </div>`;
     // 榜单固定 5 行，不足的补空行，卡片高度不随数据变
     const rows = (d.top || []).slice(0, 5);
     while (rows.length < 5) rows.push(null);
     const ageTop = d.top_ts && d.mode === 'check' && d.top?.length ? ` · ${ago(d.top_ts)}` : '';
+    const cols = d.metric ? 8 : 7;
     const top = `<table class="top">
-      <thead><tr><th>#</th><th>机房</th><th>ms</th><th>${d.metric ? 'MB/s' : '丢包'}</th><th>段</th><th>来源</th><th class="cap">榜单${esc(ageTop)}</th></tr></thead><tbody>
+      <thead><tr><th>#</th><th>机房</th><th>ms</th><th>丢包</th>${d.metric ? '<th>MB/s</th>' : ''}<th class="g">段</th><th>来源</th><th class="cap">榜单${esc(ageTop)}</th></tr></thead><tbody>
       ${rows.map((r, i) => (r ? `<tr class="${r.mark}"><td>${i + 1}</td><td>${esc(r.colo)}</td><td>${num(r.lat, 0)}</td>
-        <td>${d.metric ? num(r.speed, 2) : num(r.loss, 2)}</td><td>${esc(r.group)}</td><td>${esc(r.src)}</td>
+        <td>${num(r.loss, 2)}</td>${d.metric ? `<td>${num(r.speed, 2)}</td>` : ''}<td class="g">${esc(r.group)}</td><td>${esc(r.src)}</td>
         <td class="mark">${r.mark === 'pick' ? '◀ 选用' : r.mark === 'old' ? '原' : ''}</td></tr>`
-        : `<tr class="pad"><td colspan="7">${i === 0 ? '榜单在下一次复测榜单 / 全量扫描后出现（巡检只测当前 IP）' : ''}</td></tr>`)).join('')}
+        : `<tr class="pad"><td colspan="${cols}">${i === 0 ? '榜单在下一次复测榜单 / 全量扫描后出现（巡检只测当前 IP）' : ''}</td></tr>`)).join('')}
       </tbody></table>`;
     const body = hero
       + line(failed ? '⚠️' : '💡', failed ? d.reason : d.why, failed ? 'bad' : '')
@@ -448,7 +451,7 @@
                 chart(hist.lat, { label: '延迟', unit: ' ms', color: 'var(--accent-orange)', digits: 0 }))
       + line('🔎', d.scan, 'muted small')
       + line('⚙️', d.params, 'muted small');
-    const badges = `<span class="badge ${kc}">${kl}</span>${d.peak ? '<span class="badge ink">晚高峰</span>' : ''}`;
+    const badges = `<span class="badge ${kc}">${kl}</span>${d.congested ? '<span class="badge warn">拥堵</span>' : ''}${d.peak ? '<span class="badge ink">晚高峰</span>' : ''}`;
     const foot = `<span>${esc(d.path || MODE[d.mode] || '')}</span><span>${d.elapsed ? `用时 ${esc(d.elapsed)}s` : ''}</span>`;
     return card(src, esc(d.label || src.source.split(':')[1] || 'cfst'), badges, body, foot, { cls: 'cfst' });
   }

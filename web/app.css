@@ -385,5 +385,7 @@ blockquote.bd { border-left: 4px solid var(--accent); padding: 0.2rem 0 0.2rem 0
   .big b { font-size: 1.6rem; }
   .badge { padding: 0 0.3rem; letter-spacing: 0.02em; }
 }
+/* cfst 榜单 8 列：手机上放不下时先藏「段」列 */
+@media (max-width: 420px) { .top .g { display: none; } }
 
 
