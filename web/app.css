@@ -191,6 +191,12 @@ button { font: inherit; color: inherit; }
 .card.cfst .big.colo b { font-size: clamp(1.2rem, 8.5cqi, 1.9rem); }
 .card.cfst .big.colo.sw b { font-size: clamp(1.05rem, 6.2cqi, 1.9rem); }   /* 「旧 → 新」两个机房 */
 .card.cfst .top th, .card.cfst .top td { height: 22px; line-height: 14px; box-sizing: border-box; }
+/* 当前 IP 六格：延迟 / 丢包 / 来源 · 下载 / 上传 / 排名方式 */
+.card.cfst .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card.cfst .stats > div { border-right: 2px solid var(--line); border-bottom: 2px solid var(--line); padding: 0.2rem 0.35rem; }
+.card.cfst .stats > div:nth-child(3n) { border-right: none; }
+.card.cfst .stats > div:nth-last-child(-n+3) { border-bottom: none; }
+.card.cfst .stats dd { font-size: 0.82rem; }
 .big.colo i { font-style: normal; font-weight: 700; font-size: 1.2rem; color: var(--text-muted); }
 .stats { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--line); }
 .stats > div { padding: 0.25rem 0.45rem; min-width: 0; border-right: 2px solid var(--line); border-bottom: 2px solid var(--line); }

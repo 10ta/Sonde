@@ -111,7 +111,7 @@ SONDE_TOKEN=<.sonde.env 里的 INGEST_TOKEN>
 |---|---|---|---|
 | traffic-bot | `/etc/traffic-bot.env` | `systemctl restart traffic-bot` | 启动 15 秒后一次；之后每次告警检查（默认 10 分钟）、`/check`、定时播报 |
 | cdt-guard | `/etc/cdt-guard.env` | 下一次检查（5 分钟内） | 每次检查 |
-| cfst-ddns | `/etc/cfst-ddns.env` | 下一次测速 | 每次真正测速后（不到时间的空转不报）；巡检只测当前 IP，卡片沿用上次复测 / 全量扫描的榜单 |
+| cfst-ddns | `/etc/cfst-ddns.env` | 下一次测速 | 每次真正测速后（不到时间的空转不报）；来源名 `cfst-ddns:<实例>`，每个实例一张卡。卡片每次都显示当前解析 IP 的延迟、丢包、下载、上传（不是本轮测的标出多久前，如 `3h`）；巡检只测当前 IP，榜单沿用上次复测 / 全量扫描的 |
 | warp-keeper | `/etc/warp-keeper.env` | 下一次检查（1 小时内），或手动 `warp-keeper check` | 每次检查（每小时）和 `init` / `renew` / `plus` 之后；来源名 `warp-keeper:<WARP_NAME>`，所有机器汇总在同一张 WARP 卡片里 |
 
 先把这些工具更新到带上报功能的版本：在 scripts-de-moi 里 `sudo ./update.sh`。上报失败（网络不通、密钥不对）只会在日志里留一行警告，不影响它们本来的工作。
@@ -129,7 +129,7 @@ SONDE_TOKEN=<.sonde.env 里的 INGEST_TOKEN>
 
 **换上报密钥**：`./init.sh --new-token`，然后把各个工具配置里的 `SONDE_TOKEN` 都改掉（旧密钥立即失效）。
 
-**删掉不再用的来源**（比如 cfst-ddns 去掉了一个目标、一台机器不再跑 warp-keeper）：
+**删掉不再用的来源**（比如 cfst-ddns 去掉或改名了一个实例、一台机器不再跑 warp-keeper）：
 
 ```bash
 source .sonde.env

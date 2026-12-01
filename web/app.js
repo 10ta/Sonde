@@ -410,35 +410,45 @@
     return { group: 'AlibabaCloud', html: card(src, tbTitle('AlibabaCloud', 'CDT', esc(pool)), badges, rows + detailBlock(detail) + notesBlock(notes), '', { cls: 'tb' }) };
   }
 
-  // ---------- cfst-ddns：每个目标一张卡，行数固定 ----------
+  // ---------- cfst-ddns：每个实例一张卡，行数固定 ----------
   const KIND = { updated: ['info', '已切换'], unchanged: ['ok', '无变化'], healthy: ['ok', '巡检正常'], failed: ['bad', '失败'] };
   const MODE = { check: '巡检', pool: '复测榜单', full: '全量扫描' };
   function cfstCard(src, hist) {
     const d = src.data || {};
     const [kc, kl] = KIND[d.kind] || ['ink', d.kind || '?'];
     const failed = d.kind === 'failed';
-    // 失败时解析没动：大字和四格显示当前解析的 IP 本轮测到的（老版本 cfst-ddns 没有 current，就显示 –）
-    const h = failed ? d.current : d;
+    const mixed = d.rank_by === 'mixed';
+    // 六格显示当前解析的 IP：延迟、丢包、下载、上传每次都有（cfst-ddns 2026.11.30 起的 data.current），
+    // 不是本轮测的标出多久前（*_age 秒）。老版本没有 dl / ul：成功时用选中 IP 的成绩，失败时用 current 里有的
+    const c = d.current || (failed ? null : { lat: d.lat, loss: d.loss, src: d.src,
+      dl: d.metric === '下载' ? d.speed : null, ul: d.metric === '上传' ? d.speed : null });
+    const age = (a) => (a == null ? '' : ` <small>${a < 3600 ? `${Math.floor(a / 60)}m` : a < 86400 ? `${Math.floor(a / 3600)}h` : `${Math.floor(a / 86400)}d`}</small>`);
+    const val = (v, digits, unit, a) => (c && v != null ? `<span class="num">${num(v, digits)}</span>${unit ? ` <small>${unit}</small>` : ''}${age(a)}` : '–');
+    const RANK = { download: '下载', upload: '上传', latency: '延迟丢包', mixed: '短板' };
     const colo = d.kind === 'updated' && d.old_colo && d.old_colo !== d.colo
       ? `<b>${esc(d.old_colo)}</b><i>→</i><b>${esc(d.colo || '?')}</b>` : `<b>${esc(d.colo || '?')}</b>`;
     const hero = `<div class="hero">
         <div class="big colo${d.kind === 'updated' && d.old_colo && d.old_colo !== d.colo ? ' sw' : ''}">${colo}${d.kind === 'updated' && d.old_colo && d.old_colo !== d.colo ? '' : `<span>${failed ? '解析未变' : '机房'}</span>`}</div>
         ${stats([
-          [d.metric || '速度', h && d.metric && h.speed != null ? `<span class="num">${num(h.speed, 2)}</span> <small>MB/s</small>` : '–'],
-          ['延迟', h ? `<span class="num">${num(h.lat, 0)}</span> <small>ms${!failed && d.group ? ` ${esc(d.group.replace(/ ?段$/, '').replace(/ms$/, ''))}` : ''}</small>` : '–'],
-          ['丢包', h ? `<span class="num">${num(h.loss, 2)}</span>` : '–'],
-          ['来源', h ? esc(h.src || '–') : '–'],
+          ['延迟', c && c.lat == null && c.loss === 1 ? '<span class="bad-t">连不上</span>' : val(c?.lat, 0, 'ms', c?.lat_age)],
+          ['丢包', val(c?.loss, 2, '', c?.lat_age)],
+          ['来源', c ? esc(c.src || '–') : '–'],
+          ['⬇ MB/s', val(c?.dl, 2, '', c?.dl_age)],
+          ['⬆ MB/s', val(c?.ul, 2, '', c?.ul_age)],
+          ['排名按', esc(RANK[d.rank_by] || d.metric || (d.metric === '' ? '延迟丢包' : '–'))],
         ])}
       </div>`;
     // 榜单固定 5 行，不足的补空行，卡片高度不随数据变
     const rows = (d.top || []).slice(0, 5);
     while (rows.length < 5) rows.push(null);
     const ageTop = d.top_ts && d.mode === 'check' && d.top?.length ? ` · ${ago(d.top_ts)}` : '';
-    const cols = d.metric ? 8 : 7;
+    const cols = mixed ? 9 : d.metric ? 8 : 7;
+    const spHead = mixed ? '<th>⬇</th><th>⬆</th>' : d.metric ? '<th>MB/s</th>' : '';
+    const spCell = (r) => (mixed ? `<td>${num(r.dl, 1)}</td><td>${num(r.ul, 1)}</td>` : d.metric ? `<td>${num(r.speed, 2)}</td>` : '');
     const top = `<table class="top">
-      <thead><tr><th>#</th><th>机房</th><th>ms</th><th>丢包</th>${d.metric ? '<th>MB/s</th>' : ''}<th class="g">段</th><th>来源</th><th class="cap">榜单${esc(ageTop)}</th></tr></thead><tbody>
+      <thead><tr><th>#</th><th>机房</th><th>ms</th><th>丢包</th>${spHead}<th class="g">段</th><th>来源</th><th class="cap">榜单${esc(ageTop)}</th></tr></thead><tbody>
       ${rows.map((r, i) => (r ? `<tr class="${r.mark}"><td>${i + 1}</td><td>${esc(r.colo)}</td><td>${num(r.lat, 0)}</td>
-        <td>${num(r.loss, 2)}</td>${d.metric ? `<td>${num(r.speed, 2)}</td>` : ''}<td class="g">${esc(r.group)}</td><td>${esc(r.src)}</td>
+        <td>${num(r.loss, 2)}</td>${spCell(r)}<td class="g">${esc(r.group)}</td><td>${esc(r.src)}</td>
         <td class="mark">${r.mark === 'pick' ? '◀ 选用' : r.mark === 'old' ? '原' : ''}</td></tr>`
         : `<tr class="pad"><td colspan="${cols}">${i === 0 ? '榜单在下一次复测榜单 / 全量扫描后出现（巡检只测当前 IP）' : ''}</td></tr>`)).join('')}
       </tbody></table>`;
@@ -446,12 +456,14 @@
       + line(failed ? '⚠️' : '💡', failed ? d.reason : d.why, failed ? 'bad' : '')
       + line('🆚', d.compare || (d.kind === 'failed' ? '' : '官方 / 种子对比在下一次复测榜单或全量扫描后更新'), 'muted')
       + top
-      + charts2(d.metric ? chart(hist.speed, { label: d.metric, unit: ' MB/s', color: 'var(--accent-green)', min: 0, digits: 2 })
+      // 速度曲线：download / upload 画当前解析 IP 每轮测到的（失败时也有），老数据没有就退回选中 IP 的排名速度；mixed 画短板
+      + charts2(d.metric ? chart(mixed ? hist.speed : (d.metric === '下载' ? hist.dl : hist.ul)?.length ? (d.metric === '下载' ? hist.dl : hist.ul) : hist.speed,
+                                 { label: mixed ? '短板' : d.metric, unit: ' MB/s', color: 'var(--accent-green)', min: 0, digits: 2 })
                          : chart(hist.loss, { label: '丢包', color: 'var(--accent-green)', min: 0, digits: 2 }),
                 chart(hist.lat, { label: '延迟', unit: ' ms', color: 'var(--accent-orange)', digits: 0 }))
       + line('🔎', d.scan, 'muted small')
       + line('⚙️', d.params, 'muted small');
-    const badges = `<span class="badge ${kc}">${kl}</span>${d.congested ? '<span class="badge warn">拥堵</span>' : ''}${d.peak ? '<span class="badge ink">晚高峰</span>' : ''}`;
+    const badges = `<span class="badge ${kc}">${kl}</span>${d.peak ? '<span class="badge ink">晚高峰</span>' : ''}`;
     const foot = `<span>${esc(d.path || MODE[d.mode] || '')}</span><span>${d.elapsed ? `用时 ${esc(d.elapsed)}s` : ''}</span>`;
     return card(src, esc(d.label || src.source.split(':')[1] || 'cfst'), badges, body, foot, { cls: 'cfst' });
   }
